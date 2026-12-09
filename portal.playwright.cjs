@@ -9,6 +9,8 @@ const assets = {
   '/assets/arabpure.gif': ['assets/arabpure.gif', 'image/gif'],
   '/assets/prosecution.webp': ['assets/prosecution.webp', 'image/webp'],
   '/assets/prosecution-hero.webp': ['assets/prosecution-hero.webp', 'image/webp'],
+  '/assets/investigation-exam.webp': ['assets/investigation-exam.webp', 'image/webp'],
+  '/assets/judge-course.webp': ['assets/judge-course.webp', 'image/webp'],
   '/assets/presentations/trainee-lawyer-uniform-vehicles.pptx': [
     'assets/presentations/trainee-lawyer-uniform-vehicles.pptx',
     'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -16,6 +18,18 @@ const assets = {
   '/assets/presentations/trainee-uniform.webp': ['assets/presentations/trainee-uniform.webp', 'image/webp'],
   '/assets/presentations/ford-victoria.webp': ['assets/presentations/ford-victoria.webp', 'image/webp'],
   '/assets/presentations/caprice.webp': ['assets/presentations/caprice.webp', 'image/webp'],
+  '/assets/presentations/lawyer-accept.png': ['assets/presentations/lawyer-accept.png', 'image/png'],
+  '/assets/presentations/draft-example.webp': ['assets/presentations/draft-example.webp', 'image/webp'],
+  '/assets/presentations/lawyer-uniform.webp': ['assets/presentations/lawyer-uniform.webp', 'image/webp'],
+  '/assets/presentations/lawyer-camry.webp': ['assets/presentations/lawyer-camry.webp', 'image/webp'],
+  '/assets/presentations/lawyer-gx.webp': ['assets/presentations/lawyer-gx.webp', 'image/webp'],
+  '/assets/presentations/lawyer-guide.pptx': ['assets/presentations/lawyer-guide.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+  '/assets/presentations/investigator-uniform.webp': ['assets/presentations/investigator-uniform.webp', 'image/webp'],
+  '/assets/presentations/investigator-taurus.webp': ['assets/presentations/investigator-taurus.webp', 'image/webp'],
+  '/assets/presentations/investigator-patrol.webp': ['assets/presentations/investigator-patrol.webp', 'image/webp'],
+  '/assets/presentations/investigator-uniform-vehicles.pptx': ['assets/presentations/investigator-uniform-vehicles.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+  ...Object.fromEntries(['judge-field-uniform', 'judge-military-uniform', 'judge-civil-uniform', 'judge-lexus', 'judge-escalade'].map(file =>
+    ['/assets/presentations/' + file + '.webp', ['assets/presentations/' + file + '.webp', 'image/webp']])),
   '/reference.svg': ['assets/court.svg', 'image/svg+xml'],
 };
 const server = http.createServer(async (req, res) => {
@@ -31,6 +45,7 @@ async function run() {
   try {
     const base = 'http://127.0.0.1:' + server.address().port;
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] });
+    await context.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, route => route.abort());
     const page = await context.newPage();
     page.setDefaultTimeout(5000);
     const errors = [];
@@ -59,8 +74,30 @@ async function run() {
     assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
     assert.deepEqual(await page.locator('img').evaluateAll(images => images.map(img => img.complete && img.naturalWidth > 0)), [true, true]);
     await count(nav.getByRole('button'), 10);
+    assert.deepEqual(await nav.getByRole('group').evaluateAll(groups => groups.map(group => group.getAttribute('aria-label'))),
+      ['العمل القضائي', 'المسار الوظيفي', 'الإدارة']);
+    assert.deepEqual(await nav.getByRole('group', { name: 'العمل القضائي' }).getByRole('button').evaluateAll(
+      buttons => buttons.map(button => button.lastChild.textContent)),
+      ['البنود العسكرية', 'النماذج القضائية', 'إعلانات المدينة']);
+    await click('الترتيب السابق');
+    await count(nav.getByRole('group'), 0);
+    await page.reload();
+    await visible(button('الترتيب المجمّع'));
+    await click('الترتيب المجمّع');
+    await count(nav.getByRole('group'), 3);
     await click('الانتقال إلى الأكاديمية');
     await visible(page.getByRole('heading', { name: 'الأكاديمية والاختبارات' }));
+    for (const [title, filename] of [['دورة محقق', 'investigation-exam.webp'], ['دورة قاضي', 'judge-course.webp']]) {
+      const courseCard = page.locator('.academy-course').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+      await courseCard.evaluate(async (card, asset) => {
+        const background = getComputedStyle(card).backgroundImage;
+        const url = background.match(/url\("([^"]+)"\)/)?.[1];
+        if (!url?.endsWith('/' + asset)) throw new Error('Course background missing: ' + asset);
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+      }, filename);
+    }
     for (const shortcut of ['شروط الترقيات', 'نسخ إعلانات المدينة', 'المكتبة']) {
       await go('الرئيسية');
       await click(shortcut, page.locator('main'));
@@ -129,12 +166,13 @@ async function run() {
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
     passed('all five ad copies, live identities and clipboard fallback');
+    await page.evaluate(() => { delete navigator.clipboard.writeText; });
 
     await go('المكتبة');
     const libraryRank = page.locator('#library-rank');
     await libraryRank.selectOption('محامي تحت التدريب');
     const librarySlide = page.locator('.library-slide');
-    await visible(librarySlide.getByRole('heading', { name: 'اللبس الرسمي والمركبات' }));
+    await visible(librarySlide.getByRole('heading', { name: 'دليل المباشرة' }));
     const checkSlideImages = () => librarySlide.locator('img').evaluateAll(images =>
       Promise.all(images.map(image => image.decode())));
     await checkSlideImages();
@@ -147,38 +185,134 @@ async function run() {
     await checkSlideImages();
     await click('الشريحة السابقة');
     await text('44162738');
+    for (let i = 0; i < 3; i++) await click('الشريحة التالية');
+    await visible(librarySlide.getByRole('heading', { name: 'مباشرة طلب محامٍ' }));
+    await visible(librarySlide.getByText(/اضغط F5 لقبول الطلب/));
+    await checkSlideImages();
+    await click('الشريحة التالية');
+    await visible(librarySlide.getByText(/أرفق صورة واضحة يظهر فيها العسكري/));
+    await click('الشريحة التالية');
+    await click('نسخ نموذج المسودة');
+    await message('تم نسخ نموذج المسودة');
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /رقم القضية[\s\S]*القرار أو الحكم[\s\S]*توقيع وختم/);
+    await click('عرض مثال', librarySlide);
+    await visible(dialog.getByText('الاستخبارات', { exact: true }));
+    await visible(dialog.getByText('9489', { exact: true }));
+    await visible(dialog.getByText('<@1569614562842386482>', { exact: true }));
+    await dialog.getByRole('img').evaluate(image => image.decode());
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await visible(librarySlide.getByRole('heading', { name: 'نموذج مسودة القضية' }));
+    await click('الشريحة التالية');
+    await visible(librarySlide.getByRole('heading', { name: 'بوابة التحضير شرط للترقية' }));
+    await click('الشريحة التالية');
+    await visible(librarySlide.getByText(/كل أربعاء الساعة 9 مساءً/));
+    await click('الشريحة التالية');
+    await visible(librarySlide.getByText(/بعشر دقائق على الأقل/));
+    await click('الشريحة التالية');
+    await visible(librarySlide.getByText(/يحق للقاضي تنبيه/));
     const presentationDownload = page.waitForEvent('download');
     await page.getByRole('link', { name: 'تنزيل عرض PowerPoint' }).click();
     const presentation = await presentationDownload;
     assert.equal(presentation.suggestedFilename(), 'trainee-lawyer-uniform-vehicles.pptx');
     assert.equal((await fs.readFile(await presentation.path())).subarray(0, 2).toString(), 'PK');
+    await libraryRank.selectOption('محامي');
+    await visible(librarySlide.getByText('رتبة محامي', { exact: true }));
+    await click('الشريحة التالية');
+    await text('25594465');
+    await checkSlideImages();
+    await click('الشريحة التالية');
+    await visible(librarySlide.getByText('كامري', { exact: true }));
+    await visible(librarySlide.getByText('جكسار', { exact: true }));
+    await checkSlideImages();
+    for (let i = 0; i < 9; i++) await click('الشريحة التالية');
+    await visible(librarySlide.getByRole('heading', { name: 'شروط الترقية إلى محقق' }));
+    await visible(librarySlide.getByText('تنزيل 20 إعلان توظيف', { exact: true }));
+    const lawyerGuideDownload = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'تنزيل عرض PowerPoint' }).click();
+    assert.equal((await lawyerGuideDownload).suggestedFilename(), 'lawyer-guide.pptx');
+    await libraryRank.selectOption('محقق');
+    await visible(librarySlide.getByText('رتبة محقق', { exact: true }));
+    await click('الشريحة التالية');
+    await visible(librarySlide.getByText('46634333', { exact: true }));
+    await checkSlideImages();
+    await click('الشريحة التالية');
+    await visible(librarySlide.getByText('تورس', { exact: true }));
+    await visible(librarySlide.getByText('باترول', { exact: true }));
+    await checkSlideImages();
+    const investigatorDownload = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'تنزيل عرض PowerPoint' }).click();
+    assert.equal((await investigatorDownload).suggestedFilename(), 'investigator-uniform-vehicles.pptx');
     await libraryRank.selectOption('قاضي');
+    for (const code of ['36015598', '69898626', '95513399']) {
+      await click('الشريحة التالية');
+      await visible(librarySlide.getByText(code, { exact: true }));
+      await checkSlideImages();
+    }
+    await click('الشريحة التالية');
+    await visible(librarySlide.getByText('لكزس', { exact: true }));
+    await visible(librarySlide.getByText('اسكاليد', { exact: true }));
+    await checkSlideImages();
+    await libraryRank.selectOption('قاضي استئناف');
+    for (let i = 0; i < 7; i++) await click('الشريحة التالية');
+    await visible(librarySlide.getByRole('heading', { name: 'تسلسل الطعون في الأحكام القضائية' }));
+    await libraryRank.selectOption('وكيل النيابة');
     await text('لا توجد عروض لهذه الرتبة حاليًا.');
-    await fill('docname', 'مرجع تجريبي');
-    await fill('docurl', 'https://');
-    await click('إضافة');
-    await message('أدخل الاسم ورابط HTTP صالح');
-    await fill('docurl', base + '/reference.svg');
-    await click('إضافة');
+    await count(page.getByRole('heading', { name: 'إضافة مرجع', exact: true }), 0);
+    await page.evaluate(url => {
+      const database = JSON.parse(localStorage.getItem('pp-db'));
+      database.docs.push({ name: 'مرجع تجريبي', url });
+      localStorage.setItem('pp-db', JSON.stringify(database));
+    }, base + '/reference.svg');
+    await page.reload();
+    await go('المكتبة');
     const popupPromise = page.waitForEvent('popup');
     await page.getByRole('link', { name: 'فتح المرجع' }).click();
     const popup = await popupPromise;
     await popup.waitForURL(base + '/reference.svg');
     await popup.close();
-    await go('شؤون الأعضاء');
-    const rankOptions = await page.locator('#rank option').allTextContents();
-    assert.equal(rankOptions.length, 11);
-    for (const label of ['القائد العام للشؤون الحكومية', 'وكيل الشؤون الحكومية', 'مسؤول في النيابة العامة']) {
-      assert.ok(!rankOptions.includes(label));
+    await count(nav.getByRole('button', { name: /شؤون الأعضاء/ }), 0);
+    await count(page.getByText(/منصة محاكاة داخل سيرفر عرب بيور/), 0);
+    await go('البنود العسكرية');
+    const penaltyQuery = page.locator('#penalty-query');
+    const penaltyRows = page.locator('.penalty-list li');
+    await count(penaltyRows, 96);
+    assert.equal(await penaltyRows.first().locator('span').first().innerText(), 'اهمال المركبة');
+    assert.deepEqual(await page.locator('#view .reference-section').evaluateAll(sections => sections.map(section => section.id)), ['items', 'discipline', 'protocols']);
+    const discipline = page.locator('#discipline');
+    await count(discipline.locator('table'), 4);
+    const fines = discipline.locator('table').nth(0);
+    await count(fines.locator('tbody tr'), 16);
+    assert.deepEqual((await fines.locator('tbody tr').first().locator('td').allTextContents()).slice(2),
+      ['$500,000', '1-6 / 1-11 / 1-22', '$700,000']);
+    assert.equal(await fines.locator('tbody tr').last().locator('td').nth(2).innerText(), '$4,000,000');
+    await visible(discipline.locator('table').nth(2).getByText('إنذار ثالث 13 أيام', { exact: true }));
+    await visible(discipline.locator('table').nth(3).getByText(/تأخير 14 يومًا، إنذار ثاني: تأخير 20 يومًا/).first());
+    for (const [group, size] of [['Codes', 8], ['Zero', 10], ['Ten', 15], ['Twenty', 3]]) {
+      await click(group + ' ' + size, page.locator('#protocols'));
+      await count(page.locator('#radio-table tbody tr'), size);
     }
-    assert.ok(rankOptions.includes('قاضي استئناف'));
-    await click('حفظ العضو');
-    await message('أدخل اسم الشخصية والرمز الوظيفي');
-    await fill('member', 'عضو الاختبار');
-    await fill('law', 'LAW-1');
-    await page.locator('#rank').selectOption({ index: 1 });
-    await click('حفظ العضو');
-    await text('عضو الاختبار');
+    assert.equal(new Set(await penaltyRows.locator('bdi').allTextContents()).size, 96);
+    assert.deepEqual(await penaltyRows.locator('bdi').allTextContents().then(ids =>
+      [1, 2, 3, 4, 5, 6].map(grade => ids.filter(id => id.startsWith(grade + '-')).length)), [22, 14, 26, 21, 8, 5]);
+    for (const query of ['٣/٢٤', '24 - 3', 'البند 3-24', 'طلب محامي']) {
+      await penaltyQuery.fill(query);
+      await visible(penaltyRows.getByText('3-24', { exact: true }));
+    }
+    await penaltyQuery.fill('إهمال السيّارة');
+    await visible(penaltyRows.getByText('1-1', { exact: true }));
+    await penaltyQuery.fill('');
+    await count(page.getByRole('link', { name: 'مرجع البنود الأصلي' }), 0);
+    const penaltyFilters = page.getByRole('group', { name: 'فلترة البنود' });
+    for (const [label, total] of [['بند واحد', 22], ['بند اثنين', 14], ['بند ثلاثة', 26],
+      ['بند أربعة', 21], ['بند خمسة', 8], ['بند ستة', 5], ['جميع البنود', 96], ['بند ستة', 5]]) {
+      await click(label, penaltyFilters);
+      await count(penaltyRows, total);
+      assert.equal(await button(label, penaltyFilters).getAttribute('aria-pressed'), 'true');
+    }
+    await penaltyQuery.fill('لا يوجد بند بهذا الوصف التجريبي');
+    await text('لا توجد بنود مطابقة.');
+    passed('96 military penalties, grade filters, Arabic search and reversed references');
     await go('شؤون التجنيد');
     await click('تسجيل الطلب');
     await message('أدخل اسم الشخصية وهوية الشخصية');
@@ -191,11 +325,9 @@ async function run() {
     await page.reload();
     await go('المكتبة');
     await text('مرجع تجريبي');
-    await go('شؤون الأعضاء');
-    await text('عضو الاختبار');
     await go('شؤون التجنيد');
     assert.equal(await page.getByLabel('حالة الطلب').inputValue(), 'مقبول');
-    passed('library, member and recruitment workflows with reload');
+    passed('library and recruitment workflows with reload');
 
     await go('النماذج القضائية');
     const template = page.locator('#judicial-type');
@@ -268,6 +400,15 @@ async function run() {
     await text('لا توجد نتائج مسجلة بعد');
     await go('الأكاديمية والاختبارات');
     await button('بدء الاختبار').first().click();
+    const examBanner = page.locator('.exam-banner');
+    await visible(examBanner.getByRole('heading', { name: 'دورة محقق' }));
+    await examBanner.evaluate(async banner => {
+      const url = getComputedStyle(banner).backgroundImage.match(/url\("([^"]+)"\)/)?.[1];
+      if (!url?.endsWith('/investigation-exam.webp')) throw new Error('Investigation background missing');
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+    });
     await click('رجوع');
     await button('بدء الاختبار').first().click();
     await click('ابدأ الآن');
@@ -275,6 +416,7 @@ async function run() {
     await fill('examName', 'متدرب ناجح');
     await click('ابدأ الآن');
     assert.equal(await button('السابق').isDisabled(), true);
+    assert.match(await page.getByRole('timer').innerText(), /^\d+:\d{2}$/);
     await go('النماذج القضائية');
     await message('سلّم الاختبار قبل الانتقال');
     for (const index of [1, 0, 2, 1]) {
@@ -285,8 +427,10 @@ async function run() {
     assert.equal(await button('التالي').isDisabled(), true);
     await click('السابق');
     assert.equal(await page.getByRole('radio').nth(1).isChecked(), true);
-    await click('5', page.locator('#numbers'));
+    await page.locator('#numbers').getByRole('button', { name: /^السؤال 5،/ }).click();
     assert.match(await page.getByRole('textbox', { name: 'إجابة السؤال' }).inputValue(), /المحقق/);
+    assert.equal(await page.locator('#exam-progress').evaluate(progress => progress.value), 5);
+    assert.equal(await page.locator('#numbers [aria-current="step"]').innerText(), '5');
     await click('تسليم الاختبار');
     await click('إغلاق', dialog);
     await click('تسليم الاختبار');
@@ -354,7 +498,7 @@ async function run() {
     await button('بدء الاختبار').nth(1).click();
     await fill('examName', 'متدرب مقالي');
     await click('ابدأ الآن');
-    await click('6', page.locator('#numbers'));
+    await page.locator('#numbers').getByRole('button', { name: /^السؤال 6،/ }).click();
     await page.getByRole('radio', { name: 'خطأ', exact: true }).check();
     await click('التالي');
     await page.getByRole('textbox', { name: 'إجابة السؤال' }).fill('اختبار نصي');
