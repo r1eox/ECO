@@ -144,7 +144,8 @@ select:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offse
  .penalty-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,105px),1fr));gap:8px;margin-top:4px}
 .penalty-filters button{min-height:44px;padding:8px;border:1px solid #c9a66b55;border-radius:5px;line-height:1.4}
 .penalty-filters button[aria-pressed=true]{background:#c9a66b;color:#15110a;border-color:#e5c58e}
-</style><aside><img src="assets/arabpure.gif" alt="Arab Pure"><h3>النيابة العامة</h3><p style="text-align:center" class="muted">ARAB PURE · ROLEPLAY</p><nav id="nav" aria-label="مساحات العمل"></nav><button id="nav-layout" class="secondary nav-layout" onclick="toggleNavigationLayout()"></button></aside><main><header><div><small>البوابة الإلكترونية / <span id="crumb"></span></small><h2>النظام الإداري والأكاديمي</h2></div><img src="assets/prosecution.webp" alt="شعار النيابة العامة"></header><div id="view"></div></main><script>
+.discord-profile{margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:6px;overflow-wrap:anywhere}.discord-profile a,.discord-profile strong{display:block}.discord-profile button{margin-top:8px;padding:6px 9px}.discord-profile p{margin:0 0 6px}
+</style><aside><img src="assets/arabpure.gif" alt="Arab Pure"><h3>النيابة العامة</h3><p style="text-align:center" class="muted">ARAB PURE · ROLEPLAY</p><nav id="nav" aria-label="مساحات العمل"></nav><button id="nav-layout" class="secondary nav-layout" onclick="toggleNavigationLayout()"></button><div id="discord-profile" class="discord-profile" hidden></div></aside><main><header><div><small>البوابة الإلكترونية / <span id="crumb"></span></small><h2>النظام الإداري والأكاديمي</h2></div><img src="assets/prosecution.webp" alt="شعار النيابة العامة"></header><div id="view"></div></main><script>
 const ranks=[
   ['النائب العام','LAW-1',2],
   ['وكيل النيابة','LAW-2',3],
@@ -1018,4 +1019,4 @@ function saveQuestion(){let q={q:val('questionText'),type:val('questionType')};i
 function deleteQuestion(j){modal('حذف السؤال','<p>هل تريد حذف السؤال من بنك الأسئلة؟</p><button class="danger" onclick="db.courses[adminIndex].questions.splice('+j+',1);persist();closeModal();render()">تأكيد الحذف</button>')}
 if(!db.v04){let c=db.courses[0];if(c.questions.length===5&&c.questions[4].q==='ما الدورة المطلوبة للترقية من محامي إلى محقق؟')c.questions[4]={q:'ما الدورة المطلوبة للترقية من محامي إلى محقق؟',type:'fixed',accepted:['دورة محقق','محقق','دورة المحقق']};db.v04=true;persist()}
 go(0);
-</script></html>
+</script><script src="discord-profile.js" defer></script></html>

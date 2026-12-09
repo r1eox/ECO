@@ -5,6 +5,7 @@ const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const assets = {
+  '/discord-profile.js': ['discord-profile.js', 'text/javascript; charset=utf-8'],
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/assets/arabpure.gif': ['assets/arabpure.gif', 'image/gif'],
   '/assets/prosecution.webp': ['assets/prosecution.webp', 'image/webp'],

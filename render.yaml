@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: arab-pure-eco
+    runtime: node
+    plan: free
+    buildCommand: node --check discord-server.cjs
+    startCommand: node discord-server.cjs
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.0
+      - key: PORTAL_HOST
+        value: 0.0.0.0
+      - key: DISCORD_CLIENT_ID
+        value: "1580235835377324124"
+      - key: DISCORD_PUBLIC_KEY
+        value: "721c20ccc273f2421077959966ad533611ae7e8efb0ea06b479f8f01052973d8"
+      - key: DISCORD_BOT_TOKEN
+        sync: false
